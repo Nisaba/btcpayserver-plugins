@@ -1,5 +1,6 @@
 @using BTCPayServer.Abstractions.Services
 @using BTCPayServer.Plugins.B2PCentral.Models
+@using BTCPayServer.Plugins.B2PCentral.Models.Metadata
 @using BTCPayServer.Plugins.B2PCentral.Models.Swaps
 @using BTCPayServer.Plugins.B2PCentral.Services
 @using Newtonsoft.Json
@@ -8,12 +9,19 @@
 @inject Safe Safe
 @inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
 @inject B2PCentralPluginService pluginService
+@inject B2PMetadataService metadataService
 @inject BTCPayServer.Services.Stores.StoreRepository storeRepository;
 
 @{
     var storeId = (string)((dynamic)Model).StoreId;
     var settings = await pluginService.GetStoreSettings(storeId);
     if (settings?.CheckoutEnabled is not true) return;
+
+    var catalog = await metadataService.GetCatalogAsync(settings.ApiKey);
+    var onchainActive = metadataService.IsSwapProviderActive(catalog, settings.OnChainCheckoutSwapProvider);
+    var lightningActive = settings.LightningCheckoutEnabled
+        && metadataService.IsSwapProviderActive(catalog, settings.LightningCheckoutSwapProvider, requireLightning: true);
+    if (!onchainActive && !lightningActive) return;
 
     var invoiceId = (string)((dynamic)Model).InvoiceId;
     var storeUsers = await storeRepository.GetStoreUsers(storeId);
@@ -28,7 +36,7 @@
         onchainProvider = settings.OnChainCheckoutSwapProvider,
         lightningProvider = settings.LightningCheckoutSwapProvider,
         email = mainUser?.Email ?? string.Empty,
-        lightningEnabled = settings.LightningCheckoutEnabled
+        lightningEnabled = settings.LightningCheckoutEnabled && lightningActive
     };
 }
 
@@ -72,6 +80,20 @@
         background: white;
         box-shadow: 0 0 4px rgba(0,0,0,0.3);
     }
+
+    .b2p-provider-avatar {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        margin-right: 8px;
+        border-radius: 50%;
+        background: #51b13e;
+        color: #fff;
+        font-size: 11px;
+        font-weight: 600;
+    }
 </style>
 
 
@@ -104,21 +126,21 @@
                 <div v-if="due > 0" class="mb-3">
                     <label class="form-label">Select your Altcoin or Stablecoin:</label>
                     <select class="form-select" v-model="selectedCrypto" :disabled="loading">
-                        @foreach (var group in SwapCryptos.AvailableCryptos.GroupBy(c => c.Value.Category).OrderBy(g => g.Key))
+                        @foreach (var group in (catalog?.SwapCryptos ?? []).GroupBy(c => B2PCatalog.GetCryptoCategory(catalog, c)).OrderBy(g => g.Key))
                         {
-                            <optgroup label="@SwapCryptos.CategoryLabels[group.Key]">
-                                @foreach (var crypto in group.OrderBy(c => c.Value.Name))
+                            <optgroup label="@group.Key">
+                                @foreach (var crypto in group.OrderBy(c => c.Name))
                                 {
-                                    if (crypto.Key.ToString() == "BTC-LIGHT")
+                                    var storageCode = B2PCatalog.GetCryptoStorageCode(crypto);
+                                    if (storageCode == "BTC-LIGHT")
                                     {
                                         continue;
                                     }
-                                    <option value="@crypto.Key.ToString()">@crypto.Value.Name</option>
+                                    <option value="@storageCode">@B2PCatalog.GetCryptoName(catalog, storageCode)</option>
                                 }
                             </optgroup>
                         }
                     </select>
-
                 </div>
 
                 <div v-if="loading" class="mb-3">

@@ -12,6 +12,16 @@
             this.antiForgeryToken = tokenInput ? tokenInput.value : null;
         },
 
+        providerLogoFallback: function (img) {
+            if (!img || img.dataset.fallbackDone === '1') return;
+            img.dataset.fallbackDone = '1';
+            const span = document.createElement('span');
+            span.className = 'b2p-provider-avatar';
+            span.textContent = img.dataset.initials || '?';
+            if (img.alt) span.title = img.alt;
+            img.replaceWith(span);
+        },
+
         getPartial: function (reqData, container, bt, controller) {
             $(container).html('<div style="display: flex; justify-content: center;"><img src="/Resources/img/Loading_icon.gif"/></div>');
             $(bt).hide();
@@ -181,10 +191,11 @@
 
         attachHandlers: function () {
             $(document).off('click', '.swap-btn').on('click', '.swap-btn', (e) => {
-                const $btn = $(e.currentTarget); 
+                const $btn = $(e.currentTarget);
                 const providerId = parseInt($btn.data('provider-id'));
                 const providerDescription = $btn.data('provider-description');
-                this.onSwap(providerId, providerDescription);
+                const providerKey = $btn.data('provider-key');
+                this.onSwap(providerId, providerDescription, providerKey);
             });
 
             $('input[name="rateType"]').off('change').on('change', (e) => {
@@ -201,15 +212,20 @@
             });
         },
 
-        onSwap: function (providerId, providerDescription) {
+        onSwap: function (providerId, providerDescription, providerKey) {
             this.currentSwap = this.swaps.find(s => s.Provider === providerId);
             if (!this.currentSwap) {
                 return;
             }
 
             $('#swapModalLabel').text(`Create a Swap with ${providerDescription}`);
-            $('#modalProviderLogo').attr('src', `/Resources/img/${providerDescription}.webp`);
-            $('#modalProviderLogo').attr('alt', providerDescription);
+            const logo = $('#modalProviderLogo');
+            logo.attr('src', `/Resources/img/providers/${providerKey}.webp`);
+            logo.attr('alt', providerDescription);
+            logo.attr('data-initials', (providerDescription || '?').substring(0, 2).toUpperCase());
+            logo.off('error.b2p').on('error.b2p', function () {
+                window.B2PCore.providerLogoFallback(this);
+            });
             $('#receivingAddress').attr('placeholder', `${this.rateReq.ToCrypto} (${this.rateReq.ToCryptoNetwork})`);
 
             this.updateSwapAmounts();

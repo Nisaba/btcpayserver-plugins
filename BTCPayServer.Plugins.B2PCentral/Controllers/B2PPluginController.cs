@@ -2,6 +2,7 @@ using BTCPayServer.Abstractions.Constants;
 using BTCPayServer.Client;
 using BTCPayServer.Data;
 using BTCPayServer.Plugins.B2PCentral.Models;
+using BTCPayServer.Plugins.B2PCentral.Models.Metadata;
 using BTCPayServer.Plugins.B2PCentral.Models.P2P;
 using BTCPayServer.Plugins.B2PCentral.Models.Swaps;
 using BTCPayServer.Plugins.B2PCentral.Services;
@@ -18,11 +19,12 @@ namespace BTCPayServer.Plugins.B2PCentral;
 
 public class B2PPluginController(B2PCentralPluginService pluginService,
                                  B2PCentralService b2pService,
+                                 B2PMetadataService metadataService,
                                  UserManager<ApplicationUser> userManager) : Controller
 {
 
     [HttpGet]
-    [Authorize(AuthenticationSchemes = AuthenticationSchemes.Cookie, Policy= Policies.CanViewStoreSettings)]
+    [Authorize(AuthenticationSchemes = AuthenticationSchemes.Cookie, Policy = Policies.CanViewStoreSettings)]
     public async Task<IActionResult> Index(string storeId)
     {
         var model = new B2PViewModel
@@ -31,16 +33,10 @@ public class B2PPluginController(B2PCentralPluginService pluginService,
             Swaps = await pluginService.GetStoreSwaps(storeId),
             IsPayoutCreated = (TempData[WellKnownTempData.SuccessMessage] ?? "").ToString().Contains("Payout created!")
         };
+        model.Catalog = await metadataService.GetCatalogAsync(model.Settings.ApiKey);
         if (!string.IsNullOrEmpty(model.Settings.ApiKey))
         {
-            try
-            {
-                model.SwapProvidersInfos = await b2pService.GetSwapProvidersInfos(model.Settings.ApiKey);
-            }
-            catch (Exception ex)
-            {
-                TempData[WellKnownTempData.ErrorMessage] = $"Failed to get swap providers info. Please check your API key: {ex.Message}";
-            }
+            ValidateConfiguredProviders(model, storeId);
         }
         return View(model);
     }
@@ -74,19 +70,33 @@ public class B2PPluginController(B2PCentralPluginService pluginService,
             Settings = settings,
             Swaps = await pluginService.GetStoreSwaps(storeId)
         };
+        model.Catalog = await metadataService.GetCatalogAsync(model.Settings.ApiKey);
         if (!string.IsNullOrEmpty(model.Settings.ApiKey))
         {
-            try
-            {
-                model.SwapProvidersInfos = await b2pService.GetSwapProvidersInfos(model.Settings.ApiKey);
-            }
-            catch (Exception ex)
-            {
-                TempData[WellKnownTempData.ErrorMessage] = $"Please check your API key: {ex.Message}";
-            }
+            ValidateConfiguredProviders(model, storeId);
         }
 
         return View("Index", model);
+    }
+
+    private void ValidateConfiguredProviders(B2PViewModel model, string storeId)
+    {
+        if (model.Settings.CheckoutEnabled)
+        {
+            metadataService.ValidateSwapProvider(model.Catalog, model.Settings.OnChainCheckoutSwapProvider, "checkout (on-chain)", storeId);
+            if (model.Settings.LightningCheckoutEnabled)
+            {
+                metadataService.ValidateSwapProvider(model.Catalog, model.Settings.LightningCheckoutSwapProvider, "checkout (lightning)", storeId, requireLightning: true);
+            }
+        }
+        if (model.Settings.OnChainAutoSwapEnabled)
+        {
+            metadataService.ValidateSwapProvider(model.Catalog, model.Settings.OnChainAutoSwapProvider, "auto-swap (on-chain)", storeId);
+        }
+        if (model.Settings.LightningAutoSwapEnabled)
+        {
+            metadataService.ValidateSwapProvider(model.Catalog, model.Settings.LightningAutoSwapProvider, "auto-swap (lightning)", storeId, requireLightning: true);
+        }
     }
 
 
@@ -126,14 +136,13 @@ public class B2PPluginController(B2PCentralPluginService pluginService,
         try
         {
             var user = await userManager.GetUserAsync(User);
-            SwapCryptos.AvailableCryptos.TryGetValue(req.ToCrypto, out var cryptoNetwork);
             var swapReq = new SwapRateRequest
             {
                 FromCrypto = "BTC",
                 FromNetwork = "Bitcoin",
                 ToCrypto = req.ToCrypto.Split("-")[0],
-                ToCryptoNetwork = cryptoNetwork.Name,
-                ToNetwork = SwapCryptos.GetNetwork(req.ToCrypto),
+                ToCryptoNetwork = B2PCatalog.SplitCryptoCode(req.ToCrypto).Network,
+                ToNetwork = B2PCatalog.GetNetwork(req.ToCrypto),
                 FromAmount = Math.Round(req.FromAmount, 8, MidpointRounding.AwayFromZero),
                 ToAmount = req.ToAmount,
                 FiatCurrency = req.FiatCurrency,
@@ -171,7 +180,7 @@ public class B2PPluginController(B2PCentralPluginService pluginService,
                     FromCrypto = "BTC",
                     FromNetwork = "Bitcoin",
                     ToCrypto = req.ToCrypto.Split("-")[0],
-                    ToNetwork = SwapCryptos.GetNetwork(req.ToCrypto),
+                    ToNetwork = B2PCatalog.GetNetwork(req.ToCrypto),
                     FromAmount = Math.Round(req.FromAmount, 8, MidpointRounding.AwayFromZero),
                     ToAmount = req.ToAmount,
                     NotificationEmail = req.NotificationEmail,
@@ -225,18 +234,17 @@ public class B2PPluginController(B2PCentralPluginService pluginService,
     [Authorize(Policy = Policies.CanCreateNonApprovedPullPayments, AuthenticationSchemes = AuthenticationSchemes.Cookie)]
     [Authorize(Policy = Policies.CanManagePayouts, AuthenticationSchemes = AuthenticationSchemes.Cookie)]
     [Route("GetTestSwapInfo")]
-    public async Task<IActionResult>GetTestSwapInfo([FromForm]SwapRateRequestJS req)
+    public async Task<IActionResult> GetTestSwapInfo([FromForm] SwapRateRequestJS req)
     {
         try
         {
-            SwapCryptos.AvailableCryptos.TryGetValue(req.ToCrypto, out var cryptoNetwork);
             var swapReq = new SwapRateRequest
             {
                 FromCrypto = "BTC",
                 FromNetwork = "Bitcoin",
                 ToCrypto = req.ToCrypto.Split("-")[0],
-                ToCryptoNetwork = cryptoNetwork.Name,
-                ToNetwork = SwapCryptos.GetNetwork(req.ToCrypto),
+                ToCryptoNetwork = B2PCatalog.SplitCryptoCode(req.ToCrypto).Network,
+                ToNetwork = B2PCatalog.GetNetwork(req.ToCrypto),
                 FromAmount = Math.Round(req.FromAmount, 8, MidpointRounding.AwayFromZero),
                 ToAmount = req.ToAmount,
                 FiatCurrency = req.FiatCurrency,

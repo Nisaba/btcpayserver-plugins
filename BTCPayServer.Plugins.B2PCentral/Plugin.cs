@@ -25,6 +25,7 @@ public class Plugin : BaseBTCPayServerPlugin
                 .AddUIExtension("checkout-payment-method", "CheckoutV2/B2PCheckoutPaymentMethodExtension")
                 .AddUIExtension("checkout-payment", "CheckoutV2/B2PCheckoutPaymentExtension")
                 .AddHostedService<PluginMigrationRunner>()
+                .AddSingleton<B2PMetadataService>()
                 .AddSingleton<B2PCentralPluginService>()
                 .AddSingleton<B2PCentralPluginDbContextFactory>()
                 .AddSingleton<B2PAutoSwapHostedService>()

@@ -3,6 +3,7 @@ using BTCPayServer.HostedServices;
 using BTCPayServer.Logging;
 using BTCPayServer.Payments;
 using BTCPayServer.Plugins.B2PCentral.Models;
+using BTCPayServer.Plugins.B2PCentral.Models.Metadata;
 using BTCPayServer.Plugins.B2PCentral.Models.Swaps;
 using BTCPayServer.Services.Stores;
 using Microsoft.Extensions.Logging;
@@ -19,17 +20,20 @@ namespace BTCPayServer.Plugins.B2PCentral.Services
     {
         private readonly B2PCentralService _b2pService;
         private readonly B2PCentralPluginService _pluginService;
+        private readonly B2PMetadataService _metadataService;
         private readonly ILogger<B2PAutoSwapHostedService> _logger;
         private readonly StoreRepository _storeRepository;
 
         public B2PAutoSwapHostedService(EventAggregator eventAggregator,
                                         Logs logs, B2PCentralService b2pService,
                                         B2PCentralPluginService pluginService,
+                                        B2PMetadataService metadataService,
                                         ILogger<B2PAutoSwapHostedService> logger,
                                         StoreRepository storeRepository) : base(eventAggregator, logs)
         {
             _b2pService = b2pService;
             _pluginService = pluginService;
+            _metadataService = metadataService;
             _logger = logger;
             _storeRepository = storeRepository;
         }
@@ -68,11 +72,12 @@ namespace BTCPayServer.Plugins.B2PCentral.Services
                             NotificationNpub = string.Empty
                         };
 
+                        bool isLightning;
                         if (payment.PaymentMethodId == PaymentTypes.CHAIN.GetPaymentMethodId("BTC"))
                         {
                             if (!storeSettings.OnChainAutoSwapEnabled)
                                 break;
-                            if (! await _pluginService.TestPayout())
+                            if (!await _pluginService.TestPayout())
                                 break;
                             var walletBalance = await _pluginService.GetOnChainBalanceInSats(store);
                             if (storeSettings.OnChainAutoSwapThreshold > walletBalance)
@@ -81,11 +86,11 @@ namespace BTCPayServer.Plugins.B2PCentral.Services
                             swap.Provider = storeSettings.OnChainAutoSwapProvider;
                             swap.FromNetwork = "Bitcoin";
                             swap.ToCrypto = storeSettings.OnChainAutoSwapCryptoTo.Split("-")[0];
-                            swap.ToNetwork = SwapCryptos.GetNetwork(storeSettings.OnChainAutoSwapCryptoTo);
+                            swap.ToNetwork = B2PCatalog.GetNetwork(storeSettings.OnChainAutoSwapCryptoTo);
                             swap.ToAddress = storeSettings.OnChainAutoSwapAddressTo;
-                            //swap.FromAmount = (walletBalance * (storeSettings.OnChainAutoSwapPercent / 100)) / 100000000;
                             swap.FromAmount = (walletBalance * storeSettings.OnChainAutoSwapPercent) / 10_000_000_000m;
-                        } 
+                            isLightning = false;
+                        }
                         else if (payment.PaymentMethodId == PaymentTypes.LN.GetPaymentMethodId("BTC")
                             || payment.PaymentMethodId == PaymentTypes.LNURL.GetPaymentMethodId("BTC"))
                         {
@@ -98,12 +103,25 @@ namespace BTCPayServer.Plugins.B2PCentral.Services
                             swap.Provider = storeSettings.LightningAutoSwapProvider;
                             swap.FromNetwork = "Lightning";
                             swap.ToCrypto = storeSettings.LightningAutoSwapCryptoTo.Split("-")[0];
-                            swap.ToNetwork = SwapCryptos.GetNetwork(storeSettings.LightningAutoSwapCryptoTo);
+                            swap.ToNetwork = B2PCatalog.GetNetwork(storeSettings.LightningAutoSwapCryptoTo);
                             swap.ToAddress = storeSettings.LightningAutoSwapAddressTo;
                             swap.FromAmount = (walletBalance * storeSettings.LightningAutoSwapPercent) / 10_000_000_000m;
+                            isLightning = true;
                         }
                         else
                         {
+                            break;
+                        }
+
+                        var catalog = await _metadataService.GetCatalogAsync(storeSettings.ApiKey, cancellationToken);
+                        if (!_metadataService.IsSwapProviderActive(catalog, swap.Provider, isLightning))
+                        {
+                            var providerName = catalog?.Providers.FirstOrDefault(p =>
+                                p.Category == "swap" && p.NumProvider == (int)swap.Provider)?.Name
+                                ?? swap.Provider.ToString();
+                            _logger.LogError(
+                                "B2PCentral: auto-swap skipped for store {StoreId} because provider {ProviderName} (#{ProviderId}) is no longer active in the B2P catalog",
+                                storeSettings.StoreId, providerName, (int)swap.Provider);
                             break;
                         }
 
@@ -136,7 +154,7 @@ namespace BTCPayServer.Plugins.B2PCentral.Services
                                 FollowUrl = createdSwap.FollowUrl,
                                 ProviderUrl = createdSwap.ProviderUrl,
                                 FromAmount = swap.FromAmount,
-                                ToAmount = swap.ToAmount,
+                                ToAmount = 0,
                                 ToCrypto = swap.ToCrypto,
                                 ToNetwork = swap.ToNetwork,
                                 BTCPayPullPaymentId = pullPaymentId,

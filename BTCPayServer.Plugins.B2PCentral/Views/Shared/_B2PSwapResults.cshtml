@@ -1,14 +1,18 @@
 ﻿@using System.Security.Cryptography
 @using BTCPayServer.Abstractions.Services
+@using BTCPayServer.Plugins.B2PCentral.Models.Metadata
 @using BTCPayServer.Plugins.B2PCentral.Models.Swaps
+@using BTCPayServer.Plugins.B2PCentral.Services
 @using BTCPayServer.Services
 @using System.Text.Json 
 
 @model B2PSwapResult
 @inject DisplayFormatter DisplayFormatter
 @inject Safe Safe
+@inject B2PMetadataService metadataService
 @{
     var isLightningTo = Model.ToNetwork == "Lightning";
+    var catalog = await metadataService.GetCatalogAsync(null);
 }
 @if (!string.IsNullOrEmpty(Model.ErrorMsg))
 {
@@ -109,7 +113,9 @@
 
     @foreach (var swap in Model.Swaps)
     {
-        var providerDescription = swap.Provider.GetDisplayName();
+        var providerMeta = B2PCatalog.FindSwapProvider(catalog, swap.Provider);
+        var providerDescription = providerMeta?.Name ?? swap.Provider.GetDisplayName();
+        var providerKey = providerMeta?.Key ?? providerDescription.ToLowerInvariant().Replace(" ", "");
         
         var fromFiatFixed = (decimal)swap.FromFiatFixedAmount;
         var toFiatFixed = (decimal)swap.ToFiatFixedAmount;
@@ -124,7 +130,11 @@
                 <div class="d-flex align-items-center justify-content-between mb-3">
                     <h5 class="mb-0">@providerDescription</h5>
                     <a href="@swap.ReferalUrl" target="_blank">
-                        <img src="/Resources/img/@(providerDescription).webp" alt="@providerDescription" style="height: 2rem; width: auto;" />
+                        <img src="/Resources/img/providers/@(providerKey).webp"
+                             alt="@providerDescription"
+                             style="height: 2rem; width: auto;"
+                             data-initials="@B2PCatalog.GetInitials(providerDescription)"
+                             onerror="B2PCore.providerLogoFallback(this)" />
                     </a>
                 </div>
 
@@ -178,7 +188,8 @@
                     </a>
                     <button type="button" class="btn btn-primary flex-fill swap-btn"
                             data-provider-id="@((int)swap.Provider)"
-                            data-provider-description="@providerDescription">
+                            data-provider-description="@providerDescription"
+                            data-provider-key="@providerKey">
                         <vc:icon symbol="actions-refresh" />
                         SWAP!
                     </button>

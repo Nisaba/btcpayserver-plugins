@@ -12,7 +12,7 @@
 		Allow your customers to pay you in altcoins or stablecoins, even if you only accept BTC.
 		Swap automatically your BTC incomes to altcoins or stablecoins once an invoice is paid, according to a predefined percentage
 	</Description>
-    <Version>3.5.5</Version>
+    <Version>3.6.1</Version>
   </PropertyGroup>
 
   <!-- Plugin development properties -->
@@ -65,7 +65,7 @@
   </ItemGroup>
 
   <ItemGroup>
-	  <ProjectReference Include="..\btcpayserver\BTCPayServer\BTCPayServer.csproj" />
-	  <!--	<ProjectReference Include="..\..\submodules\btcpayserver\BTCPayServer\BTCPayServer.csproj" /> -->
+	  <!--	<ProjectReference Include="..\btcpayserver\BTCPayServer\BTCPayServer.csproj" /> -->
+	  <ProjectReference Include="..\..\submodules\btcpayserver\BTCPayServer\BTCPayServer.csproj" />
   </ItemGroup>
 </Project>

@@ -1,4 +1,5 @@
 ﻿using BTCPayServer.Plugins.B2PCentral.Models;
+using BTCPayServer.Plugins.B2PCentral.Models.Metadata;
 using BTCPayServer.Plugins.B2PCentral.Models.P2P;
 using BTCPayServer.Plugins.B2PCentral.Models.Swaps;
 using Microsoft.Extensions.Logging;
@@ -7,11 +8,12 @@ using System;
 using System.Collections.Generic;
 using System.Net.Http;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace BTCPayServer.Plugins.B2PCentral.Services
 {
-    public class B2PCentralService (HttpClient httpClient, ILogger<B2PCentralService> logger)
+    public class B2PCentralService(HttpClient httpClient, ILogger<B2PCentralService> logger)
     {
         // public const string BaseApiUrl = "https://localhost:7137/api/";
         public const string BaseApiUrl = "https://api.b2p-central.com/api/";
@@ -163,12 +165,11 @@ namespace BTCPayServer.Plugins.B2PCentral.Services
             }
         }
 
-        public async Task<List<ProviderInfo>> GetSwapProvidersInfos(string key)
+        public async Task<CatalogMetadata> GetCatalogAsync(string key, CancellationToken cancellationToken = default)
         {
-            string sRep = "";
             try
             {
-                var webRequest = new HttpRequestMessage(HttpMethod.Get, "swaps/providersinfos")
+                var webRequest = new HttpRequestMessage(HttpMethod.Get, "Metadata/catalog")
                 {
                     Headers =
                     {
@@ -176,19 +177,16 @@ namespace BTCPayServer.Plugins.B2PCentral.Services
                     },
                 };
 
-                using var rep = await httpClient.SendAsync(webRequest);
-
-                sRep = await rep.Content.ReadAsStringAsync();
+                using var rep = await httpClient.SendAsync(webRequest, cancellationToken);
                 rep.EnsureSuccessStatusCode();
-                return JsonConvert.DeserializeObject<List<ProviderInfo>>(sRep);
+                var sRep = await rep.Content.ReadAsStringAsync(cancellationToken);
+                return JsonConvert.DeserializeObject<CatalogMetadata>(sRep);
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "B2PCentral:GetSwapProvidersInfos()");
+                logger.LogError(ex, "B2PCentral:GetCatalogAsync()");
                 throw;
             }
         }
-
-
     }
 }

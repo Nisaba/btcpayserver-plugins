@@ -1,5 +1,5 @@
-﻿
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
+using BTCPayServer.Plugins.B2PCentral.Models.Metadata;
 
 namespace BTCPayServer.Plugins.B2PCentral.Models
 {
@@ -9,6 +9,6 @@ namespace BTCPayServer.Plugins.B2PCentral.Models
         public List<B2PStoreSwap> Swaps { get; set; }
         public bool IsPayoutCreated { get; set; }
 
-        public List<ProviderInfo> SwapProvidersInfos { get; set; }
+        public CatalogMetadata Catalog { get; set; } = new();
     }
 }

@@ -1,9 +1,10 @@
 ﻿using BTCPayServer.Client.Models;
 using BTCPayServer.Plugins.B2PCentral.Models;
+using BTCPayServer.Plugins.B2PCentral.Models.Metadata;
 using BTCPayServer.Plugins.B2PCentral.Models.Swaps;
 using BTCPayServer.Plugins.B2PCentral.Services;
 using Microsoft.AspNetCore.Mvc;
-using Org.BouncyCastle.Ocsp;
+using Microsoft.Extensions.Logging;
 using System;
 using System.Linq;
 using System.Threading.Tasks;
@@ -11,8 +12,10 @@ using System.Threading.Tasks;
 namespace BTCPayServer.Plugins.B2PCentral.Controllers
 {
     [Route("~/plugins/{storeId}/B2PCentralCheckoutSwap")]
-    public class B2PCentralSwapController(B2PCentralService b2pCentralService,
-                                          B2PCentralPluginService pluginService) : Controller
+    public class B2PCentralCheckoutSwap(B2PCentralService b2pCentralService,
+                                          B2PCentralPluginService pluginService,
+                                          B2PMetadataService metadataService,
+                                          ILogger<B2PCentralCheckoutSwap> logger) : Controller
     {
 
         [HttpPost]
@@ -49,6 +52,21 @@ namespace BTCPayServer.Plugins.B2PCentral.Controllers
                     StatusMessage = "Invoice already processed"
                 };
             }
+
+            var catalog = await metadataService.GetCatalogAsync(settings.ApiKey);
+            var isLightningDestination = swapReq.ToNetwork == "Lightning";
+            if (!metadataService.IsSwapProviderActive(catalog, swapReq.Provider, isLightningDestination))
+            {
+                logger.LogError(
+                    "B2PCentral: swap provider #{ProviderId} requested at checkout for store {StoreId} is no longer active in the B2P catalog",
+                    (int)swapReq.Provider, storeId);
+                return new SwapCheckoutCreationResponse
+                {
+                    Success = false,
+                    StatusMessage = "This payment method is temporarily unavailable"
+                };
+            }
+
             var createdSwap = new SwapCheckoutCreationResponse();
             try
             {
@@ -57,7 +75,7 @@ namespace BTCPayServer.Plugins.B2PCentral.Controllers
                     FiatCurrency = string.Empty,
                     FromAmount = 0,
                     FromCrypto = swapReq.FromCrypto.Split("-")[0],
-                    FromNetwork = SwapCryptos.GetNetwork(swapReq.FromCrypto),
+                    FromNetwork = B2PCatalog.GetNetwork(swapReq.FromCrypto),
                     ToAmount = swapReq.ToAmount,
                     ToCrypto = swapReq.ToCrypto,
                     ToNetwork = swapReq.ToNetwork,
@@ -65,8 +83,9 @@ namespace BTCPayServer.Plugins.B2PCentral.Controllers
                 };
 
                 string vQuoteId = string.Empty;
-                Decimal vFromAmount = 0;
-                if (SwapProviders.NeedQuotationProviders.Contains(swapReq.Provider)) {
+                decimal vFromAmount = 0;
+                if (SwapProviders.NeedQuotationProviders.Contains(swapReq.Provider))
+                {
                     var quoteResult = await b2pCentralService.GetSwapsListAsync(quoteReq, swapReq.ApiKey);
                     var quote = quoteResult.FirstOrDefault();
                     if (quote == null)
@@ -130,7 +149,7 @@ namespace BTCPayServer.Plugins.B2PCentral.Controllers
             }
             catch (Exception ex)
             {
-                
+                logger.LogError(ex, "B2PCentral:CheckoutSwap() - store {StoreId}", storeId);
                 createdSwap.Success = false;
                 createdSwap.StatusMessage = ex.Message;
             }

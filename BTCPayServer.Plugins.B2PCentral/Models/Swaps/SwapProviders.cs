@@ -92,7 +92,7 @@ namespace BTCPayServer.Plugins.B2PCentral.Models.Swaps
 
     public static class SwapProviders
     {
-        public static readonly SwapProvidersEnum[] InactiveProviders = [
+/*        public static readonly SwapProvidersEnum[] InactiveProviders = [
             SwapProvidersEnum.NONE,
             SwapProvidersEnum.EXCH_NET,
             SwapProvidersEnum.TROCADOR,
@@ -134,7 +134,7 @@ namespace BTCPayServer.Plugins.B2PCentral.Models.Swaps
             SwapProvidersEnum.STEALTH_EX,
             SwapProvidersEnum.EASY_BIT,
             SwapProvidersEnum.QUICK_EX
-        ];
+        ];*/
 
         public static readonly SwapProvidersEnum[] NeedQuotationProviders = [
             SwapProvidersEnum.BITCOIN_VN,

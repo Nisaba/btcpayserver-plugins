@@ -5,17 +5,29 @@
 @using BTCPayServer.Client
 @using BTCPayServer.Plugins.B2PCentral.Views
 @using BTCPayServer.Plugins.B2PCentral.Models
+@using BTCPayServer.Plugins.B2PCentral.Models.Metadata
 @using BTCPayServer.Plugins.B2PCentral.Models.P2P
 @using BTCPayServer.Plugins.B2PCentral.Models.Swaps
 
 @inject BTCPayServer.Plugins.B2PCentral.Services.B2PCentralPluginService B2PCentralPluginService
 @inject DisplayFormatter DisplayFormatter
 
-@model B2PViewModel 
+@model B2PViewModel
 @{
     ViewData.SetLayoutModel(new LayoutModel(nameof(PluginNavPages.Index), "B2P Central plugin"));
     Html.AntiForgeryToken();
     StoreWalletConfig walletConfig = null;
+
+    void RenderProviderAvatar(ProviderMetadata provider)
+    {
+        var logoPath = B2PCatalog.GetLogoPath(provider);
+        <img src="@logoPath"
+             alt="@provider.Name"
+             class="b2p-provider-logo"
+             style="width: 28px; height: 28px; margin-right: 8px; border-radius: 50%; object-fit: contain;"
+             data-initials="@B2PCatalog.GetInitials(provider.Name)"
+             onerror="B2PCore.providerLogoFallback(this)" />
+    }
 }
 <table><tr>
         <td>
@@ -37,6 +49,22 @@
         </td>
 </tr></table>
 <br />
+
+<style>
+    .b2p-provider-avatar {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        margin-right: 8px;
+        border-radius: 50%;
+        background: var(--btcpay-primary, #51b13e);
+        color: #fff;
+        font-size: 11px;
+        font-weight: 600;
+    }
+</style>
 
 <partial name="_StatusMessage" />
 @if (Model.IsPayoutCreated)
@@ -118,61 +146,43 @@
             } else {
 
                 <script type="text/javascript">
-                    const onChainFiatBalance = @walletConfig.OnChainFiatBalance.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                    document.addEventListener('DOMContentLoaded', () => {
-                        document.getElementById('percentOnChain').addEventListener('input', updateOnChainSale);
-                    });
+                            const onChainFiatBalance = @walletConfig.OnChainFiatBalance.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                            document.addEventListener('DOMContentLoaded', () => {
+                                document.getElementById('percentOnChain').addEventListener('input', updateOnChainSale);
+                            });
 
-                    function updateOnChainSale() {
-                        const percent = parseFloat(document.getElementById('percentOnChain').value) || 0;
-                        const amount = parseInt((percent * onChainFiatBalance) / 100);
-                        document.getElementById('lblOnChainSale').textContent = amount;
-                    }
+                            function updateOnChainSale() {
+                                const percent = parseFloat(document.getElementById('percentOnChain').value) || 0;
+                                const amount = parseInt((percent * onChainFiatBalance) / 100);
+                                document.getElementById('lblOnChainSale').textContent = amount;
+                            }
 
-                    function OnChainSearchClick() {
-                        var tbl = [];
-                        if (document.querySelector('#chkBitaria').checked) tbl.push(@((short)ProvidersEnum.Bitania));
-                        if (document.querySelector('#chkHodl').checked) tbl.push(@((short)ProvidersEnum.HodlHodl));
-                        if (document.querySelector('#chkLocalSw').checked) tbl.push(@((short)ProvidersEnum.LocalCoinSwap));
-                        if (document.querySelector('#chkPeach').checked) tbl.push(@((short)ProvidersEnum.Peach));
-                        if (document.querySelector('#chkBisqV1').checked) tbl.push(@((short)ProvidersEnum.BisqV1));
-                        if (tbl.length == 0) return;
+                            function OnChainSearchClick() {
+                                var tbl = [];
+                                document.querySelectorAll('.p2p-onchain-checkbox:checked').forEach(c => tbl.push(parseInt(c.value)));
+                                if (tbl.length == 0) return;
 
-                        const data = {
-                    Rate: @walletConfig.Rate, ApiKey: '@Model.Settings.ApiKey', CurrencyCode: '@walletConfig.FiatCurrency', IsLightning: false,
-                            Amount: document.getElementById('lblOnChainSale').textContent, Providers: tbl
-                        };
-                        B2PCore.getPartial(data, "#container-B2pOnChain", "#btOnChainSearch", "GetPartialB2PResult");
-                    }
+                                const data = {
+                            Rate: @walletConfig.Rate, ApiKey: '@Model.Settings.ApiKey', CurrencyCode: '@walletConfig.FiatCurrency', IsLightning: false,
+                                    Amount: document.getElementById('lblOnChainSale').textContent, Providers: tbl
+                                };
+                                B2PCore.getPartial(data, "#container-B2pOnChain", "#btOnChainSearch", "GetPartialB2PResult");
+                            }
                 </script>
 
-                <b>Select providers:</b><br/>
+                <b>Select providers:</b><br />
                 <div style="display: flex; flex-wrap: wrap; gap: 15px; margin-top: 10px; margin-bottom: 15px;">
-                    <div style="display: flex; align-items: center; min-width: 150px;">
-                        <input id="chkBitaria" type="checkbox" class="form-check-input me-2" checked />
-                        <img src="/Resources/img/Bitania.webp" style="width: 28px; height: 28px; margin-right: 8px;" />
-                        <label for="chkBitaria" class="form-check-label" style="cursor: pointer;">Bitania</label>
-                    </div>
-                    <div style="display: flex; align-items: center; min-width: 150px;">
-                        <input id="chkHodl" type="checkbox" class="form-check-input me-2" checked />
-                        <img src="/Resources/img/HodlHodl.webp" style="width: 28px; height: 28px; margin-right: 8px;" />
-                        <label for="chkHodl" class="form-check-label" style="cursor: pointer;">HodlHodl</label>
-                    </div>
-                    <div style="display: flex; align-items: center; min-width: 150px;">
-                        <input id="chkLocalSw" type="checkbox" class="form-check-input me-2" checked />
-                        <img src="/Resources/img/LocalCoinSwap.webp" style="width: 28px; height: 28px; margin-right: 8px;"/>
-                        <label for="chkLocalSw" class="form-check-label" style="cursor: pointer;">LocalCoinSwap</label>
-                    </div>
-                    <div style="display: flex; align-items: center; min-width: 150px;">
-                        <input id="chkBisqV1" type="checkbox" class="form-check-input me-2" checked/>
-                        <img src="/Resources/img/Bisq.webp" style="width: 28px; height: 28px; margin-right: 8px;"/>
-                        <label for="chkBisqV1" class="form-check-label" style="cursor: pointer;">Bisq v1</label>
-                    </div>
-                    <div style="display: flex; align-items: center; min-width: 150px;">
-                        <input id="chkPeach" type="checkbox" class="form-check-input me-2" checked />
-                        <img src="/Resources/img/PeachB2P.webp" style="width: 28px; height: 28px; margin-right: 8px;"/>
-                        <label for="chkPeach" class="form-check-label" style="cursor: pointer;">Peach</label>
-                    </div>
+                    @foreach (var provider in B2PCatalog.P2PProviders(Model.Catalog, onChain: true))
+                    {
+                        var checkboxId = $"chkOnChain{provider.Key}";
+                        <div style="display: flex; align-items: center; min-width: 150px;">
+                            <input id="@checkboxId" type="checkbox" class="form-check-input me-2 p2p-onchain-checkbox" value="@provider.NumProvider" checked />
+                            @{
+                                RenderProviderAvatar(provider);
+                            }
+                            <label for="@checkboxId" class="form-check-label" style="cursor: pointer;">@provider.Name</label>
+                        </div>
+                    }
                 </div>
 
                 <br />
@@ -212,48 +222,42 @@
             {
                 <b>Select providers:</b><br />
                 <script type="text/javascript">
-                    const offChainFiatBalance = @walletConfig.OffChainFiatBalance.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                    document.addEventListener('DOMContentLoaded', () => {
-                        document.getElementById('percentLightning').addEventListener('input', updateLightningSale);
-                    });
+                            const offChainFiatBalance = @walletConfig.OffChainFiatBalance.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                            document.addEventListener('DOMContentLoaded', () => {
+                                document.getElementById('percentLightning').addEventListener('input', updateLightningSale);
+                            });
 
-                    function updateLightningSale() {
-                        const percent = parseFloat(document.getElementById('percentLightning').value) || 0;
-                        const amount = parseInt((percent * offChainFiatBalance) / 100);
-                        document.getElementById('lblLightningToSale').textContent = amount;
-                    }
+                            function updateLightningSale() {
+                                const percent = parseFloat(document.getElementById('percentLightning').value) || 0;
+                                const amount = parseInt((percent * offChainFiatBalance) / 100);
+                                document.getElementById('lblLightningToSale').textContent = amount;
+                            }
 
-                    function LightningSearchClick() {
-                        var tbl = [];
-                        if (document.querySelector('#chkHodlLN').checked) tbl.push(@((short)ProvidersEnum.HodlHodlLN));
-                        if (document.querySelector('#chkRbs').checked) tbl.push(@((short)ProvidersEnum.RoboSats));
-                        if (document.querySelector('#chkMst').checked) tbl.push(@((short)ProvidersEnum.Mostro));
-                        if (tbl.length == 0) return;
+                            function LightningSearchClick() {
+                                var tbl = [];
+                                document.querySelectorAll('.p2p-lightning-checkbox:checked').forEach(c => tbl.push(parseInt(c.value)));
+                                if (tbl.length == 0) return;
 
-                        const data = {
-                            Rate: @walletConfig.Rate, ApiKey: '@Model.Settings.ApiKey', CurrencyCode: '@walletConfig.FiatCurrency', IsLightning: true,
-                            Amount: document.getElementById('lblLightningToSale').textContent, Providers: tbl
-                        };
-                        B2PCore.getPartial(data, "#container-B2pLightning", "#btLightningSearch", "GetPartialB2PResult");
-                    }
+                                const data = {
+                                    Rate: @walletConfig.Rate, ApiKey: '@Model.Settings.ApiKey', CurrencyCode: '@walletConfig.FiatCurrency', IsLightning: true,
+                                    Amount: document.getElementById('lblLightningToSale').textContent, Providers: tbl
+                                };
+                                B2PCore.getPartial(data, "#container-B2pLightning", "#btLightningSearch", "GetPartialB2PResult");
+                            }
                 </script>
 
                 <div style="display: flex; flex-wrap: wrap; gap: 15px; margin-top: 10px; margin-bottom: 15px;">
-                    <div style="display: flex; align-items: center; min-width: 150px;">
-                        <input id="chkHodlLN" type="checkbox" class="form-check-input me-2" checked />
-                        <img src="/Resources/img/HodlHodl.webp" style="width: 28px; height: 28px; margin-right: 8px;" />
-                        <label for="chkHodlLN" class="form-check-label" style="cursor: pointer;">HodlHodl</label>
-                    </div>
-                    <div style="display: flex; align-items: center; min-width: 150px;">
-                        <input id="chkRbs" type="checkbox" class="form-check-input me-2" checked />
-                        <img src="/Resources/img/RoboSats.webp" style="width: 28px; height: 28px; margin-right: 8px;"/>
-                        <label for="chkRbs" class="form-check-label" style="cursor: pointer;">RoboSats</label>
-                    </div>
-                    <div style="display: flex; align-items: center; min-width: 150px;">
-                        <input id="chkMst" type="checkbox" class="form-check-input me-2" checked />
-                        <img src="/Resources/img/Mostro.webp" style="width: 28px; height: 28px; margin-right: 8px;"/>
-                        <label for="chkMst" class="form-check-label" style="cursor: pointer;">Mostro</label>
-                    </div>
+                    @foreach (var provider in B2PCatalog.P2PProviders(Model.Catalog, onChain: false))
+                    {
+                        var checkboxId = $"chkLn{provider.Key}";
+                        <div style="display: flex; align-items: center; min-width: 150px;">
+                            <input id="@checkboxId" type="checkbox" class="form-check-input me-2 p2p-lightning-checkbox" value="@provider.NumProvider" checked />
+                            @{
+                                RenderProviderAvatar(provider);
+                            }
+                            <label for="@checkboxId" class="form-check-label" style="cursor: pointer;">@provider.Name</label>
+                        </div>
+                    }
                 </div>
                 <br />
                 <table>
@@ -317,13 +321,15 @@
                     </div>
                     <div style="display: flex; align-items: center; min-width: 150px;">
                         <label for="lstSwapToCrypto" class="form-input-label">Crypto &nbsp;</label>
+
                         <select id="lstSwapToCrypto" class="form-select w-auto" onchange="B2PSwap.setSwapCurrency()">
-                            @foreach (var group in SwapCryptos.AvailableCryptos.GroupBy(c => c.Value.Category).OrderBy(g => g.Key))
+                            @foreach (var group in (Model.Catalog?.SwapCryptos ?? []).GroupBy(c => B2PCatalog.GetCryptoCategory(Model.Catalog, c)).OrderBy(g => g.Key))
                             {
-                                <optgroup label="@SwapCryptos.CategoryLabels[group.Key]">
-                                    @foreach (var crypto in group.OrderBy(c => c.Value.Name))
+                                <optgroup label="@group.Key">
+                                    @foreach (var crypto in group.OrderBy(c => c.Name))
                                     {
-                                        <option value="@crypto.Key">@SwapCryptos.GetCryptoIcon(crypto.Key) @crypto.Value.Name</option>
+                                        var storageCode = B2PCatalog.GetCryptoStorageCode(crypto);
+                                        <option value="@storageCode">@B2PCatalog.GetCryptoName(Model.Catalog, storageCode)</option>
                                     }
                                 </optgroup>
                             }
@@ -339,21 +345,20 @@
                 </div>
                 <br />
                 <div id="swapProvidersContainer" style="display: flex; flex-wrap: wrap; gap: 15px; margin-top: 10px; margin-bottom: 15px;">
-                    @foreach (var provider in SwapProviders.ActiveProviders.OrderBy(p => p.GetDisplayName()))
+                    @foreach (var provider in B2PCatalog.SwapProviders(Model.Catalog, p => p.SupportsOnchain))
                     {
-                        var description = provider.GetDisplayName();
-                        var imagePath = $"/Resources/img/{description}.webp";
-                        var checkboxId = $"chkSwap{provider}";
-                        var isKYC = SwapProviders.KYCProviders.Contains(provider);
+                        var checkboxId = $"chkSwap{provider.Key}";
 
-                        <div id="provider@(provider)" class="swap-provider-item @(isKYC ? "kyc-provider" : "")" style="display: flex; align-items: center; min-width: 150px;" data-provider="@provider" data-is-kyc="@isKYC.ToString().ToLower()">
-                            <input id="@checkboxId" type="checkbox" class="form-check-input me-2 swap-provider-checkbox" value="@((int)provider)" checked />
-                            <img src="@imagePath" alt="@description" style="width: 28px; height: 28px; margin-right: 8px;"/>
-                            <label for="@checkboxId" class="form-check-label" style="cursor: pointer;">@description</label>
+                        <div id="provider@(provider.Key)" class="swap-provider-item" style="display: flex; align-items: center; min-width: 150px;" data-provider="@provider.Key" data-is-kyc="@((!provider.NoKycClaimed).ToString().ToLower())">
+                            <input id="@checkboxId" type="checkbox" class="form-check-input me-2 swap-provider-checkbox" value="@provider.NumProvider" checked />
+                            @{
+                                RenderProviderAvatar(provider);
+                            }
+                            <label for="@checkboxId" class="form-check-label" style="cursor: pointer;">@provider.Name</label>
                         </div>
                     }
                 </div>
-                <br/>
+                <br />
 
                 <div style="display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px;">
                     <button id="btSwapSearch" class="btn btn-primary" onclick="B2PSwap.onSearchSwap('@Model.Settings.ApiKey','@walletConfig.FiatCurrency')">Search</button>
@@ -412,16 +417,13 @@
                 <div class="form-group mb-3">
                     <label asp-for="Settings.OnChainCheckoutSwapProvider" class="form-label"></label>
                     <select asp-for="Settings.OnChainCheckoutSwapProvider" id="OnChainCheckoutSwapProvider" class="form-select">
-                        @foreach (var provider in SwapProviders.ActiveProviders
-                                                 .Where(p => p != SwapProvidersEnum.CCE_CASH)
-                                                 .OrderBy(p => p.GetDisplayName()))
+                        @foreach (var item in B2PCatalog.BuildSwapProviderOptions(Model.Catalog, Model.Settings.OnChainCheckoutSwapProvider, p => p.SupportsOnchain))
                         {
-                            <option value="@provider">@provider.GetDisplayName()</option>
+                            <option value="@item.Value" selected="@item.Selected" disabled="@item.Disabled">@item.Text</option>
                         }
                     </select>
                     <span asp-validation-for="Settings.OnChainCheckoutSwapProvider" class="text-danger"></span>
                 </div>
-
                 <div class="form-group mb-3">
                     <label asp-for="Settings.LightningCheckoutEnabled" class="form-label"></label>
                     <input asp-for="Settings.LightningCheckoutEnabled" type="checkbox" class="btcpay-toggle" id="LightningCheckoutEnabled" />
@@ -430,16 +432,14 @@
                 <div class="form-group mb-3">
                     <label asp-for="Settings.LightningCheckoutSwapProvider" class="form-label"></label>
                     <select asp-for="Settings.LightningCheckoutSwapProvider" id="LightningCheckoutSwapProvider" class="form-select">
-                        @foreach (var provider in SwapProviders.ActiveProviders
-                                    .Where(p => Model.SwapProvidersInfos?.Any(info => info.NumProvider == (int)p && info.IsLightning) == true)
-                                    .OrderBy(p => p.GetDisplayName()))
+                        @foreach (var item in B2PCatalog.BuildSwapProviderOptions(Model.Catalog, Model.Settings.LightningCheckoutSwapProvider, p => p.SupportsLightning))
                         {
-                            <option value="@provider">@provider.GetDisplayName()</option>
+                            <option value="@item.Value" selected="@item.Selected" disabled="@item.Disabled">@item.Text</option>
                         }
                     </select>
                     <span asp-validation-for="Settings.LightningCheckoutSwapProvider" class="text-danger"></span>
                 </div>
-                
+
                 <div class="mt-4">
                     <button type="submit" class="btn btn-primary" name="Command" value="Save">Save Checkout Swaps Settings</button>
                 </div>
@@ -507,9 +507,9 @@
                                     <div class="form-group mb-3">
                                         <label asp-for="Settings.OnChainAutoSwapProvider" class="form-label"></label>
                                         <select asp-for="Settings.OnChainAutoSwapProvider" id="OnChainAutoSwapProvider" class="form-select">
-                                            @foreach (var provider in SwapProviders.ActiveProviders.OrderBy(p => p.GetDisplayName()))
+                                            @foreach (var item in B2PCatalog.BuildSwapProviderOptions(Model.Catalog, Model.Settings.OnChainAutoSwapProvider, p => p.SupportsOnchain))
                                             {
-                                                <option value="@provider">@provider.GetDisplayName()</option>
+                                                <option value="@item.Value" selected="@item.Selected" disabled="@item.Disabled">@item.Text</option>
                                             }
                                         </select>
                                         <span asp-validation-for="Settings.OnChainAutoSwapProvider" class="text-danger"></span>
@@ -518,19 +518,20 @@
                                     <div class="form-group mb-3">
                                         <label asp-for="Settings.OnChainAutoSwapCryptoTo" class="form-label"></label>
                                         <select asp-for="Settings.OnChainAutoSwapCryptoTo" id="OnChainAutoSwapCryptoTo" class="form-select">
-                                            @foreach (var group in SwapCryptos.AvailableCryptos.GroupBy(c => c.Value.Category).OrderBy(g => g.Key))
+                                            @foreach (var group in (Model.Catalog?.SwapCryptos ?? []).GroupBy(c => B2PCatalog.GetCryptoCategory(Model.Catalog, c)).OrderBy(g => g.Key))
                                             {
-                                                <optgroup label="@SwapCryptos.CategoryLabels[group.Key]">
-                                                    @foreach (var crypto in group.OrderBy(c => c.Value.Name))
+                                                <optgroup label="@group.Key">
+                                                    @foreach (var crypto in group.OrderBy(c => c.Name))
                                                     {
-                                                        <option value="@crypto.Key">@SwapCryptos.GetCryptoIcon(crypto.Key) @crypto.Value.Name</option>
+                                                        var storageCode = B2PCatalog.GetCryptoStorageCode(crypto);
+                                                        <option value="@storageCode" selected="@(storageCode == Model.Settings.OnChainAutoSwapCryptoTo)">@B2PCatalog.GetCryptoName(Model.Catalog, storageCode)</option>
+                                                    }
                                                     }
                                                 </optgroup>
                                             }
                                         </select>
                                         <span asp-validation-for="Settings.OnChainAutoSwapCryptoTo" class="text-danger"></span>
                                     </div>
-
                                     <div class="mt-2 text-center">
                                         <button type="button" class="btn btn-secondary btn-sm" onclick="testAutoSwap('OnChain')">Test On-Chain Configuration</button>
                                     </div>
@@ -577,11 +578,9 @@
                                     <div class="form-group mb-3">
                                         <label asp-for="Settings.LightningAutoSwapProvider" class="form-label"></label>
                                         <select asp-for="Settings.LightningAutoSwapProvider" id="LightningAutoSwapProvider" class="form-select">
-                                            @foreach (var provider in SwapProviders.ActiveProviders
-                                                        .Where(p => Model.SwapProvidersInfos?.Any(info => info.NumProvider == (int)p && info.IsLightning) == true)
-                                                        .OrderBy(p => p.GetDisplayName()))
+                                            @foreach (var item in B2PCatalog.BuildSwapProviderOptions(Model.Catalog, Model.Settings.LightningAutoSwapProvider, p => p.SupportsLightning))
                                             {
-                                                <option value="@provider">@provider.GetDisplayName()</option>
+                                                <option value="@item.Value" selected="@item.Selected" disabled="@item.Disabled">@item.Text</option>
                                             }
                                         </select>
                                         <span asp-validation-for="Settings.LightningAutoSwapProvider" class="text-danger"></span>
@@ -590,19 +589,20 @@
                                     <div class="form-group mb-3">
                                         <label asp-for="Settings.LightningAutoSwapCryptoTo" class="form-label"></label>
                                         <select asp-for="Settings.LightningAutoSwapCryptoTo" id="LightningAutoSwapCryptoTo" class="form-select">
-                                            @foreach (var group in SwapCryptos.AvailableCryptos.GroupBy(c => c.Value.Category).OrderBy(g => g.Key))
+                                            @foreach (var group in (Model.Catalog?.SwapCryptos ?? []).GroupBy(c => B2PCatalog.GetCryptoCategory(Model.Catalog, c)).OrderBy(g => g.Key))
                                             {
-                                                <optgroup label="@SwapCryptos.CategoryLabels[group.Key]">
-                                                    @foreach (var crypto in group.OrderBy(c => c.Value.Name))
+                                                <optgroup label="@group.Key">
+                                                    @foreach (var crypto in group.OrderBy(c => c.Name))
                                                     {
-                                                        <option value="@crypto.Key">@SwapCryptos.GetCryptoIcon(crypto.Key) @crypto.Value.Name</option>
+                                                        var storageCode = B2PCatalog.GetCryptoStorageCode(crypto);
+                                                        <option value="@storageCode" selected="@(storageCode == Model.Settings.LightningAutoSwapCryptoTo)">@B2PCatalog.GetCryptoName(Model.Catalog, storageCode)</option>
+                                                    }
                                                     }
                                                 </optgroup>
                                             }
                                         </select>
                                         <span asp-validation-for="Settings.LightningAutoSwapCryptoTo" class="text-danger"></span>
                                     </div>
-
                                     <div class="mt-2 text-center">
                                         <button type="button" class="btn btn-secondary btn-sm" onclick="testAutoSwap('Lightning')">Test Lightning Configuration</button>
                                     </div>
