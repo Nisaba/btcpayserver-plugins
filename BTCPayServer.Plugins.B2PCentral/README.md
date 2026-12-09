@@ -225,6 +225,10 @@ What's new in v 3.5.4 :
 
 What's new in v 3.5.5 :
 - fix security issues
-- 
+
 What's new in v 3.6.1 :
-- Providers and altcoins list are now updated automatically from B2P Central, no need to update the plugin anymore
+- Providers and altcoins list are now updated automatically from B2P Central, no need to update the plugin anymore*
+
+What's new in v 3.6.2 :
+- Better display for stablecoins
+-
