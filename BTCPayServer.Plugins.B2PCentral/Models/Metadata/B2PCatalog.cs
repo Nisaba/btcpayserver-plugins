@@ -52,12 +52,28 @@ namespace BTCPayServer.Plugins.B2PCentral.Models.Metadata
         public static string GetCryptoName(CatalogMetadata catalog, string storedCode)
         {
             var (code, network) = SplitCryptoCode(storedCode);
-            var displayName = TryGetCrypto(catalog, storedCode, out var crypto) ? crypto.Name : code;
-            return string.IsNullOrEmpty(network) || network == code
+            var found = TryGetCrypto(catalog, storedCode, out var crypto);
+            var displayName = found ? crypto.Name : code;
+
+            if (found)
+            {
+                var category = GetCryptoCategory(catalog, crypto);
+                var cryptoCode = crypto.Code;
+
+                if ((category == "Stablecoins USD" || category == "Stablecoins EUR") &&
+                    !displayName.StartsWith($"{cryptoCode} ", StringComparison.OrdinalIgnoreCase) &&
+                    !displayName.Equals(cryptoCode, StringComparison.OrdinalIgnoreCase))
+                {
+                    displayName = $"{cryptoCode} {displayName}";
+                }
+
+                network = crypto.Network;
+            }
+
+            return string.IsNullOrEmpty(network) || network.Equals(code, StringComparison.OrdinalIgnoreCase)
                 ? displayName
                 : $"{displayName} ({network})";
         }
-
         public static string GetCryptoCategory(CatalogMetadata catalog, SwapCryptoMetadata crypto)
         {
             if (crypto is null)
@@ -212,10 +228,7 @@ namespace BTCPayServer.Plugins.B2PCentral.Models.Metadata
                     var storageCode = GetCryptoStorageCode(crypto);
                     if (storageCode == excludeCode)
                         continue;
-                    var label = crypto.Network.Equals(crypto.Code, StringComparison.OrdinalIgnoreCase) ||
-                                crypto.Code.Equals(crypto.Network, StringComparison.OrdinalIgnoreCase)
-                        ? crypto.Name
-                        : $"{crypto.Name} ({crypto.Network})";
+                    var label = GetCryptoName(catalog, storageCode);
                     options.Add((group.Key, new SelectListItem(label, storageCode, storageCode == selectedCode)));
                 }
             }
